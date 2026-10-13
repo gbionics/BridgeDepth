@@ -12,6 +12,7 @@ __pycache__/
 # dataset and checkpoint directory
 checkpoints/
 datasets/
+bench*/
 
 # distribution / packaging
 build/
