@@ -8,6 +8,7 @@ import open3d as o3d
 import torch
 
 from bridgedepth.bridgedepth import BridgeDepth
+from bridgedepth.config import get_cfg
 from bridgedepth.utils.logger import setup_logger
 from bridgedepth.utils import visualization
 
@@ -53,6 +54,7 @@ if __name__ == "__main__":
     parser.add_argument('--intrinsic_file', default='assets/K.txt', type=str, help='camera intrinsic matrix and baseline file')
     parser.add_argument('--model_name', choices=['rvc', 'rvc_pretrain', 'eth3d_pretrain', 'middlebury_pretrain'], default='rvc_pretrain')
     parser.add_argument('--checkpoint_path', default=None, type=str)
+    parser.add_argument('--config-file', default='', type=str, help='e.g. configs/deploy_vits.yaml to run with ViT-S')
     parser.add_argument('--out_dir', default='demo_output', type=str, help='the directory to save results')
     parser.add_argument('--z_far', default=10, type=float, help='max depth to clip in point cloud')
     parser.add_argument('--get_pc', type=int, default=1, help='save point cloud output')
@@ -67,7 +69,10 @@ if __name__ == "__main__":
         assert os.path.exists(args.checkpoint_path)
         pretrained_model_name_or_path = args.checkpoint_path
 
-    model = BridgeDepth.from_pretrained(pretrained_model_name_or_path)
+    cfg = get_cfg()
+    if args.config_file:
+        cfg.merge_from_file(args.config_file)
+    model = BridgeDepth.from_pretrained(pretrained_model_name_or_path, encoder=cfg.DEPLOY.ENCODER_VIT)
     model = model.to(torch.device("cuda"))
     model.eval()
 

@@ -1,12 +1,11 @@
 """Label-free distillation of a ViT-S BridgeDepth student from the ViT-L teacher.
 
-The student starts from `vits_variant.py`'s linear refit. Its mono branch and stereo feature backbone stay frozen;
+The student starts from the teacher with ViT-S and the linear adapter (BridgeDepth.from_pretrained(..., encoder='vits')). Its mono branch and stereo feature backbone stay frozen;
 the mono->stereo interface, the alignment blocks and the output heads are trained to reproduce the teacher's
 outputs on Sintel stereo crops (Sintel GT is not used). The teacher disparity is the target of the original
 BridgeDepth criterion, plus an MSE term on the depth prior.
 
-    python scripts/distill_vits.py --init checkpoints/bridge_rvc_pretrain_vits_lin.pth \
-        --output checkpoints/bridge_rvc_pretrain_vits_distill.pth --iters 15000
+    python scripts/distill_vits.py --output checkpoints/bridge_rvc_pretrain_vits_distill.pth --iters 15000
 """
 import os, sys, argparse, time
 code_dir = os.path.dirname(os.path.abspath(__file__))
@@ -65,7 +64,7 @@ def heldout_agreement(student, teacher, pairs, device):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--teacher', default='rvc_pretrain')
-    parser.add_argument('--init', default='checkpoints/bridge_rvc_pretrain_vits_lin.pth')
+    parser.add_argument('--init', default='', help='ViT-S checkpoint to start from (default: teacher + adapter)')
     parser.add_argument('--output', default='checkpoints/bridge_rvc_pretrain_vits_distill.pth')
     parser.add_argument('--config-file', default='configs/rvc_pretrain.yaml', help='loss weights and augmentation')
     parser.add_argument('--iters', type=int, default=15000)
@@ -94,7 +93,11 @@ def main():
     teacher.eval()
     for p in teacher.parameters():
         p.requires_grad = False
-    student, student_cfg = load_model(args.init, device)
+    if args.init:
+        student, student_cfg = load_model(args.init, device)
+    else:
+        student = BridgeDepth.from_pretrained(args.teacher, encoder='vits').to(device)
+        student_cfg = student.model_config
     assert student_cfg.BRIDGEDEPTH.ENCODER_VIT == 'vits'
 
     trainable = []

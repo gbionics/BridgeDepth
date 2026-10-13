@@ -62,6 +62,11 @@ _CN.BRIDGEDEPTH.ENCODER_VIT = "vitl"
 _CN.BRIDGEDEPTH.RECURRENT_LOSS_GAMMA = 0.8
 _CN.BRIDGEDEPTH.RECURRENT_LOSS_WEIGHT = 1.0
 
+_CN.DEPLOY = CN()
+# Monocular encoder used at inference ("" = the one the checkpoint was trained with). A different one
+# (e.g. "vits") is swapped in with a linear feature adapter, see BridgeDepth.from_pretrained.
+_CN.DEPLOY.ENCODER_VIT = ""
+
 # ---------------------------------------------------------------------------- #
 # Dataset and data augmentation
 # ---------------------------------------------------------------------------- #

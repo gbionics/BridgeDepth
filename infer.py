@@ -250,7 +250,7 @@ if __name__ == "__main__":
 
     cfg = setup_cfg(args)
 
-    model = BridgeDepth.from_pretrained(args.from_pretrained)
+    model = BridgeDepth.from_pretrained(args.from_pretrained, encoder=cfg.DEPLOY.ENCODER_VIT)
     model = model.to(torch.device("cuda"))
 
     output = args.output

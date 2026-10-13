@@ -174,7 +174,7 @@ def main(args):
     cfg = setup(args)
 
     if args.eval_only:
-        model = BridgeDepth.from_pretrained(args.from_pretrained)
+        model = BridgeDepth.from_pretrained(args.from_pretrained, encoder=cfg.DEPLOY.ENCODER_VIT)
     else:
         model = BridgeDepth(cfg, mono_pretrained=True)
     model = model.to(torch.device("cuda"))

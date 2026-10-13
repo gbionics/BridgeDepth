@@ -72,6 +72,24 @@ Tips:
 - For in the wild deployment, we generally recommend the [`rvc_pretrain.pth`](https://huggingface.co/aeolusguan/BridgeDepth/resolve/main/bridge_rvc_pretrain.pth) checkpoint. You are encouraged to also try other models for your best fit ([`middlebury_pretrain.pth`](https://huggingface.co/aeolusguan/BridgeDepth/resolve/main/bridge_middlebury_pretrain.pth), [`eth3d_pretrain.pth`](https://huggingface.co/aeolusguan/BridgeDepth/resolve/main/bridge_eth3d_pretrain.pth), or [`rvc.pth`](https://huggingface.co/aeolusguan/BridgeDepth/resolve/main/bridge_rvc.pth) maybe your favorite).
 - For high-resolution image (>720p), you are highly suggested to run with smaller scale, e.g., **downsampled to 720p**, not only for faster inference but also better performance.
 
+### Faster inference with ViT-S
+Any checkpoint can run with the small Depth Anything V2 encoder (ViT-S) instead of ViT-L by adding `--config-file configs/deploy_vits.yaml` (or the option `DEPLOY.ENCODER_VIT vits`). No retraining is needed: Depth-Anything-V2-Small is downloaded automatically and the bundled linear adapter `bridgedepth/adapters/vits_to_vitl.pth` maps its features to the ones the stereo layers were trained on.
+```bash
+python demo.py --model_name rvc_pretrain --config-file configs/deploy_vits.yaml
+python infer.py --config-file configs/deploy_vits.yaml --input $left_directory $right_directory --output $output_directory --from-pretrained rvc_pretrain
+python main.py --eval-only --config-file configs/zero_shot_evaluation.yaml --from-pretrained rvc_pretrain DEPLOY.ENCODER_VIT vits
+python scripts/make_onnx.py --model_name rvc_pretrain --config-file configs/deploy_vits.yaml
+```
+
+`rvc_pretrain`, zero-shot error (lower is better) and time per stereo pair (fp16, 540x960, RTX 5090 Laptop GPU):
+
+| Encoder | ETH3D bad 1.0 | Middlebury-Q bad 2.0 | Middlebury-H bad 2.0 | Time | Params |
+|---------|---------------|----------------------|----------------------|------|--------|
+| ViT-L | 1.23 | 3.52 | 6.35 | 130 ms | 360M |
+| ViT-S | 1.58 | 4.80 | 7.61 | 79 ms | 49M |
+
+ViT-S is weaker on textureless surfaces, glass and glare, where the model relies most on the monocular branch. Other checkpoints work the same way but were not benchmarked. Depth-Anything-V2-Small is licensed Apache-2.0 (Large: CC-BY-NC-4.0). Scripts to fit the adapter and run the benchmark: [scripts/README.md](scripts/README.md).
+
 ## ONNX Export
 We give a demo onnx export script:
 ```bash

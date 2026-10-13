@@ -1,0 +1,4 @@
+# Run any BridgeDepth checkpoint with the small Depth Anything V2 encoder (ViT-S) instead of ViT-L.
+# No retraining: bridgedepth/adapters/vits_to_vitl.pth maps ViT-S features to what the stereo layers expect.
+DEPLOY:
+  ENCODER_VIT: "vits"

@@ -97,8 +97,10 @@ class DepthMetrics:
         return {'abs_rel': m[0], 'rmse_m': m[1], 'delta_1.05': m[2], 'delta_1.25': m[3], 'median_gt_depth_m': m[4]}
 
 
-def load_model(name_or_path, device):
-    model = BridgeDepth.from_pretrained(name_or_path)
+def load_model(spec, device):
+    """'checkpoint' or 'checkpoint@encoder', e.g. 'rvc_pretrain@vits'."""
+    name_or_path, _, encoder = spec.partition('@')
+    model = BridgeDepth.from_pretrained(name_or_path, encoder=encoder)
     return model.to(device).eval()
 
 
@@ -318,7 +320,7 @@ def write_report(results, path, ref, max_depth):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--models', nargs='+', required=True, help='name=checkpoint (repo name or path)')
+    parser.add_argument('--models', nargs='+', required=True, help='name=checkpoint[@encoder], e.g. vits=rvc_pretrain@vits')
     parser.add_argument('--ref', default='vitl', help='reference model for *_vs_ref metrics and diff images')
     parser.add_argument('--datasets', nargs='+', default=['eth3d', 'middlebury_Q', 'middlebury_H'])
     parser.add_argument('--resolutions', nargs='+', default=['384x768', '540x960', '720x1280'])

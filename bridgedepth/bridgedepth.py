@@ -76,12 +76,14 @@ class BridgeDepth(nn.Module):
         return self.stereo_encoder.device
     
     @classmethod
-    def from_pretrained(cls, pretrained_model_name_or_path: Union[str, Path, IO[bytes]], **hf_kwargs) -> 'BridgeDepth':
+    def from_pretrained(cls, pretrained_model_name_or_path: Union[str, Path, IO[bytes]], encoder=None, **hf_kwargs) -> 'BridgeDepth':
         """
         Load a model from a checkpoint file.
 
         Args:
             pretrained_model_name_or_path: path to the checkpoint file or repo id.
+            encoder: optional monocular encoder to run instead of the checkpoint's one (e.g. 'vits'), using the
+                linear feature adapter `adapters/<encoder>_to_<checkpoint encoder>.pth`.
             hf_kwargs: additional keyword arguements to pass to the hf_hub_download function. Ignored if pretrained_model_name_or_path is a local path.
 
         Returns:
@@ -99,8 +101,31 @@ class BridgeDepth(nn.Module):
             )
             checkpoint = torch.load(cached_checkpoint_path, map_location='cpu', weights_only=True)
         model_config = checkpoint['model_config']
-        model = cls(model_config)
-        model.load_state_dict(checkpoint['model'])
+        trained_encoder = model_config.BRIDGEDEPTH.ENCODER_VIT
+        if not encoder or encoder == trained_encoder:
+            model = cls(model_config)
+            model.load_state_dict(checkpoint['model'])
+            return model
+
+        # Swap the monocular encoder. depth_feature_down is a linear map on 4x4 feature patches, so it is composed
+        # with the adapter A that maps patches of the new encoder's features to those of the trained encoder.
+        model_config = model_config.clone()
+        model_config.defrost()
+        model_config.BRIDGEDEPTH.ENCODER_VIT = encoder
+        model_config.freeze()
+        model = cls(model_config, mono_pretrained=True)
+        weights = {k: v for k, v in checkpoint['model'].items() if not k.startswith(('mono.', 'depth_feature_down.'))}
+        missing, unexpected = model.load_state_dict(weights, strict=False)
+        assert not unexpected and all(k.startswith(('mono.', 'depth_feature_down.')) for k in missing)
+        adapter_path = Path(__file__).parent / 'adapters' / f'{encoder}_to_{trained_encoder}.pth'
+        assert adapter_path.exists(), f'{adapter_path} not found, fit it with scripts/vits_variant.py'
+        A = torch.load(adapter_path, map_location='cpu', weights_only=True)['weight'].double()  # [d_new + 1, d_trained]
+        W = checkpoint['model']['depth_feature_down.weight'].flatten(1).double()  # [C, d_trained]
+        b = checkpoint['model']['depth_feature_down.bias'].double()
+        with torch.no_grad():
+            model.depth_feature_down.weight.copy_((W @ A[:-1].T).reshape(model.depth_feature_down.weight.shape))
+            model.depth_feature_down.bias.copy_(W @ A[-1] + b)
+        model.model_config = model_config
         return model
     
     def prepare_input(self, inputs):
