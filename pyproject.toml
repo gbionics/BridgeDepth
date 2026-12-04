@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bridgedepth"
+version = "0.1.0"
+description = "BridgeDepth: Bridging Monocular and Stereo Reasoning with Latent Alignment (ICCV 2025)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+# Inference only (`from bridgedepth.bridgedepth import BridgeDepth`). OpenCV is imported too but left out, so
+# installing this package does not add opencv-python next to an existing OpenCV (e.g. conda's opencv).
+dependencies = [
+    "torch>=2.0",
+    "torchvision",
+    "numpy",
+    "einops",
+    "huggingface-hub",
+    "yacs",
+    "omegaconf",
+    "pillow",
+    "imageio",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+# main.py / infer.py / demo.py / scripts: training, evaluation, visualization and ONNX export.
+train = [
+    "opencv-python",
+    "matplotlib",
+    "tabulate",
+    "termcolor",
+    "tensorboard",
+    "onnx",
+    "open3d",
+]
+
+[project.urls]
+Homepage = "https://github.com/gbionics/BridgeDepth"
+Paper = "https://www.arxiv.org/abs/2508.04611"
+
+[tool.setuptools.packages.find]
+include = ["bridgedepth*"]
+namespaces = true  # several subpackages have no __init__.py
+
+[tool.setuptools.package-data]
+"*" = ["*.pth", "*.md", "*.txt"]
