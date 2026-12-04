@@ -76,7 +76,7 @@ class BridgeDepth(nn.Module):
         return self.stereo_encoder.device
     
     @classmethod
-    def from_pretrained(cls, pretrained_model_name_or_path: Union[str, Path, IO[bytes]], encoder=None, **hf_kwargs) -> 'BridgeDepth':
+    def from_pretrained(cls, pretrained_model_name_or_path: Union[str, Path, IO[bytes]], encoder=None, weights_only=True, **hf_kwargs) -> 'BridgeDepth':
         """
         Load a model from a checkpoint file.
 
@@ -84,6 +84,8 @@ class BridgeDepth(nn.Module):
             pretrained_model_name_or_path: path to the checkpoint file or repo id.
             encoder: optional monocular encoder to run instead of the checkpoint's one (e.g. 'vits'), using the
                 linear feature adapter `adapters/<encoder>_to_<checkpoint encoder>.pth`.
+            weights_only: passed to `torch.load`. Recent PyTorch versions refuse to rebuild the checkpoint's yacs
+                `CfgNode` (a dict subclass) with `weights_only=True`; pass False only for a trusted, verified file.
             hf_kwargs: additional keyword arguements to pass to the hf_hub_download function. Ignored if pretrained_model_name_or_path is a local path.
 
         Returns:
@@ -91,7 +93,7 @@ class BridgeDepth(nn.Module):
         """
         torch.serialization.add_safe_globals([CfgNode])
         if Path(pretrained_model_name_or_path).exists():
-            checkpoint = torch.load(pretrained_model_name_or_path, map_location='cpu', weights_only=True)
+            checkpoint = torch.load(pretrained_model_name_or_path, map_location='cpu', weights_only=weights_only)
         else:
             cached_checkpoint_path = hf_hub_download(
                 repo_id="aeolusguan/BridgeDepth",
@@ -99,7 +101,7 @@ class BridgeDepth(nn.Module):
                 filename=f"bridge_{pretrained_model_name_or_path}.pth",
                 **hf_kwargs,
             )
-            checkpoint = torch.load(cached_checkpoint_path, map_location='cpu', weights_only=True)
+            checkpoint = torch.load(cached_checkpoint_path, map_location='cpu', weights_only=weights_only)
         model_config = checkpoint['model_config']
         trained_encoder = model_config.BRIDGEDEPTH.ENCODER_VIT
         if not encoder or encoder == trained_encoder:
